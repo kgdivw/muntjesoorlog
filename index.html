@@ -42,7 +42,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en tot <b>4 ballen</b> tegelijk! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -211,8 +211,9 @@ function drawCastle(g,x,y,t,team='blue',lvl=0){
   if(red){g.fillStyle='#fff';g.font='bold 14px sans-serif';g.textAlign='center';g.fillText('☠',13,-70)}
   if(lvl>=1){ // waterkanon op de linkertoren
     g.fillStyle='#1976d2';rr(g,-76,-84,22,14,5);g.fillStyle='#64b5f6';rr(g,-60,-81,16,7,3);g.fillStyle='#bbdefb';circ(g,-70,-80,3)}
-  const nb=lvl>=3?4:lvl>=2?2:0; // extra kanonnen op de muur
-  for(let i=0;i<nb;i++){const cx=(i-(nb-1)/2)*24;g.fillStyle='#333';circ(g,cx,-40,6);rr(g,cx-3,-52,6,12,2)}
+  const nb=lvl>=3?2:lvl>=2?1:0; // vuurkanonnen op de muur
+  for(let i=0;i<nb;i++){const cx=nb===1?-22:(i?22:-22);g.fillStyle='#333';circ(g,cx,-40,7);rr(g,cx-4,-54,8,14,2);
+    const f=Math.sin(t*16+i*2)*2;g.fillStyle='#ff6d00';ell(g,cx,-60,5+f*.3,8+f);g.fillStyle='#ffd54f';ell(g,cx,-58,2.5,4)}
   if(lvl)drawStars(g,0,-108,lvl,16);
   g.restore();
 }
@@ -457,7 +458,7 @@ const UPTXT=[
   ['Soldaten: meer levens, verder en sneller schieten!','Soldaten nog sterker!','Supersoldaten! ★★★'],
   ['Tanks: meer levens en verder schieten!','Tanks schieten 2 kogels tegelijk!','Supertanks! ★★★'],
   ['Ziekenhuizen genezen sneller en verder!','Ziekenhuizen nog beter!','Superziekenhuizen! ★★★'],
-  ['Kasteel krijgt een WATERKANON! 💦','Kasteel schiet 2 ballen tegelijk!','Kasteel schiet 4 ballen tegelijk! 💥'],
+  ['Kasteel krijgt een WATERKANON! 💦','Kasteel schiet VUURBALLEN! 🔥','Kasteel schiet 2 vuurballen tegelijk! 🔥🔥'],
 ];
 const UPSAVE='muntjesoorlog_upgrades';
 let up={};try{up=JSON.parse(localStorage.getItem(UPSAVE)||'{}')}catch(e){}
@@ -483,7 +484,7 @@ function updateShop(){SHOP.forEach((s,i)=>{
 function applyLevel(o){
   if(o.team!=='blue'||o===player)return;
   if(o.kind==='hospital'){const L=lvlOf('hospital'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(280*(1+0.4*L));o.hp=f*o.maxhp;o.heal=10*(1+0.6*L);o.healR=160+40*L;return}
-  if(o.kind==='castle'){const L=lvlOf('castle'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(700*(1+0.35*L));o.hp=f*o.maxhp;o.balls=L>=3?4:L>=2?2:1;o.water=L>=1;o.fire=1.1-0.1*L;o.heal=15*(1+0.3*L);return}
+  if(o.kind==='castle'){const L=lvlOf('castle'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(700*(1+0.35*L));o.hp=f*o.maxhp;o.balls=L>=3?2:1;o.fireball=L>=2;o.water=L>=1;o.fire=1.1-0.12*L;o.heal=15*(1+0.3*L);return}
   const T=TYPES[o.type];if(!T)return;
   const L=lvlOf(o.type),f=o.hp/o.maxhp;o.lvl=L;
   o.maxhp=Math.round(T.hp*(1+0.5*L));o.hp=f*o.maxhp;o.dmg=T.dmg*(1+0.35*L);o.range=T.range+55*L;o.fire=T.fire*(1-0.12*L);
@@ -533,6 +534,12 @@ function poof(x,y,n=12,stars=true){
     parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.4,.8),max:.8,size:rand(8,16),color:'#eee',kind:'cloud'})}
   if(stars)for(let i=0;i<6;i++){const a=rand(0,6.28),s=rand(80,200);
     parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,life:rand(.5,.9),max:.9,size:rand(10,16),color:['#ffeb3b','#ff80ab','#80d8ff'][i%3],kind:'star'})}
+}
+function boom(bl){ // vuurbal ontploft: raakt ook vijanden vlakbij
+  for(let i=0;i<16;i++){const a=rand(0,6.28),sp=rand(40,170);
+    parts.push({x:bl.x,y:bl.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:rand(.3,.6),max:.6,size:rand(8,15),color:['#ff6d00','#ff9100','#ffd54f','#fff3b0'][i%4],kind:'cloud'})}
+  floatText(bl.x,bl.y-14,'Woesj!','#ffcc80');snd(120,0.25,'sawtooth',0.05,-60);
+  for(const o of active){if(!o.alive||o.team===bl.team)continue;if(Math.hypot(o.x-bl.x,o.y-bl.y)<80)damage(o,bl.dmg*0.5)}
 }
 function floatText(x,y,txt,color='#fff',big=false){texts.push({x,y,txt,color,life:big?2:1,big})}
 function dropCoins(x,y,n){for(let i=0;i<n;i++)coinItems.push({x:x+rand(-12,12),y:y+rand(-12,12),vx:rand(-90,90)*(n>3?2:1),vy:rand(-90,90)*(n>3?2:1),age:0})}
@@ -675,7 +682,7 @@ function update(dt){
     if(b.fire){b.cool-=dt;if(b.cool<=0){
       let best=null,bd=b.range;for(const o of active){if(o.team===b.team)continue;const d=dist(b,o);if(d<bd){bd=d;best=o}}
       if(best){const sx=b.x,sy=b.y-60,a=Math.atan2(best.y-sy,best.x-sx);
-        const n=b.balls||1;for(let k=0;k<n;k++)shoot({x:sx+(k-(n-1)/2)*24,y:sy+20,r:10,team:b.team,dmg:b.dmg,range:b.range+80,bspeed:480},a+(k-(n-1)/2)*0.13,true);
+        const n=b.balls||1;for(let k=0;k<n;k++){shoot({x:sx+(k-(n-1)/2)*44,y:sy+20,r:10,team:b.team,dmg:b.fireball?b.dmg*1.5:b.dmg,range:b.range+80,bspeed:b.fireball?420:480},a+(k-(n-1)/2)*0.13,true);if(b.fireball)bullets[bullets.length-1].fireb=true}
         b.cool=b.fire;snd(140,0.2,'square',0.04,-80)}
     }}
     b.jet=null;
@@ -706,11 +713,12 @@ function update(dt){
   // kogels
   for(const bl of bullets){
     bl.x+=bl.vx*dt;bl.y+=bl.vy*dt;bl.life-=dt;
+    if(bl.fireb&&Math.random()<dt*40)parts.push({x:bl.x+rand(-4,4),y:bl.y+rand(-4,4),vx:rand(-20,20),vy:rand(-40,0),life:.35,max:.35,size:rand(5,9),color:Math.random()<.5?'#ff9100':'#ffd54f',kind:'cloud'});
     const br=bl.big?9:5;
     for(const o of active){if(!o.alive||o.team===bl.team)continue;
-      if(Math.abs(o.x-bl.x)<50&&Math.hypot(o.x-bl.x,o.y-bl.y)<o.r+br){damage(o,bl.dmg);bl.life=0;parts.push({x:bl.x,y:bl.y,vx:0,vy:0,life:.2,max:.2,size:12,color:'#fff59d',kind:'cloud'});break}}
+      if(Math.abs(o.x-bl.x)<50&&Math.hypot(o.x-bl.x,o.y-bl.y)<o.r+br){damage(o,bl.dmg);bl.life=0;if(bl.fireb)boom(bl);parts.push({x:bl.x,y:bl.y,vx:0,vy:0,life:.2,max:.2,size:12,color:'#fff59d',kind:'cloud'});break}}
     if(bl.life>0)for(const b of buildings){if(!b.near||b.team===bl.team)continue;
-      if(Math.hypot(b.x-bl.x,b.y-bl.y)<b.r){damage(b,bl.dmg);bl.life=0;break}}
+      if(Math.hypot(b.x-bl.x,b.y-bl.y)<b.r){damage(b,bl.dmg);bl.life=0;if(bl.fireb)boom(bl);break}}
   }
   bullets=bullets.filter(b=>b.life>0);
   if(units.some(u=>!u.alive&&u!==player))units=units.filter(u=>u.alive||u===player);
@@ -784,7 +792,10 @@ function draw(){
     ctx.strokeStyle='rgba(33,150,243,.55)';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(mx,my,o.x,o.y-8);ctx.stroke();
     ctx.strokeStyle='rgba(179,229,252,.9)';ctx.lineWidth=5;ctx.setLineDash([14,10]);ctx.lineDashOffset=-t*200;ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(mx,my,o.x,o.y-8);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='rgba(129,212,250,.5)';circ(ctx,o.x,o.y-6,22+Math.sin(t*30)*3)}
-  for(const b of bullets){ctx.fillStyle=b.team==='blue'?'#fff176':'#ff8a80';circ(ctx,b.x,b.y,b.big?8:5);
+  for(const b of bullets){
+    if(b.fireb){const gl=ctx.createRadialGradient(b.x,b.y,2,b.x,b.y,22);gl.addColorStop(0,'rgba(255,200,60,.8)');gl.addColorStop(1,'rgba(255,90,0,0)');
+      ctx.fillStyle=gl;circ(ctx,b.x,b.y,22);ctx.fillStyle='#ff6d00';circ(ctx,b.x,b.y,10);ctx.fillStyle='#ffd54f';circ(ctx,b.x-1,b.y-1,6);ctx.fillStyle='#fff8e1';circ(ctx,b.x-2,b.y-2,2.5);continue}
+    ctx.fillStyle=b.team==='blue'?'#fff176':'#ff8a80';circ(ctx,b.x,b.y,b.big?8:5);
     ctx.fillStyle='rgba(255,255,255,.8)';circ(ctx,b.x-1.5,b.y-1.5,b.big?3:2)}
   for(const p of parts){const a=Math.max(0,p.life/p.max);ctx.globalAlpha=a;ctx.fillStyle=p.color;
     if(p.kind==='cloud')circ(ctx,p.x,p.y,p.size*(1.4-a*.4));
