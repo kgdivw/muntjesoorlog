@@ -42,7 +42,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -237,6 +237,20 @@ function drawTent(g,x,y){
   g.fillStyle='#3a1f15';g.beginPath();g.moveTo(-10,4);g.lineTo(0,-22);g.lineTo(10,4);g.fill();
   g.restore();
 }
+function drawChest(g,x,y,open,t){
+  g.save();g.translate(x,y);
+  g.fillStyle='rgba(0,0,0,.25)';ell(g,0,8,22,6);
+  g.fillStyle='#7b4a1e';rr(g,-18,-14,36,22,4);
+  g.fillStyle='#5d3714';g.fillRect(-18,-6,36,2);
+  if(open){
+    g.fillStyle='#ffd54f';ell(g,0,-14,15,5);g.fillStyle='#fff59d';circ(g,-5,-16,3);circ(g,6,-15,2.5);
+    g.fillStyle='#8d5a2b';g.beginPath();g.moveTo(-18,-14);g.lineTo(-16,-30);g.lineTo(16,-30);g.lineTo(18,-14);g.closePath();g.fill();
+  }else{
+    g.fillStyle='#8d5a2b';g.beginPath();g.moveTo(-19,-14);g.quadraticCurveTo(0,-30,19,-14);g.closePath();g.fill();
+    g.fillStyle='#fbc02d';g.fillRect(-14,-22,4,30);g.fillRect(10,-22,4,30);rr(g,-4,-16,8,9,2);g.fillStyle='#5d3714';circ(g,0,-11,1.6);
+  }
+  g.restore();
+}
 function drawFire(g,x,y,t){
   g.save();g.translate(x,y);
   const glow=g.createRadialGradient(0,-6,2,0,-6,60);glow.addColorStop(0,'rgba(255,190,80,.35)');glow.addColorStop(1,'rgba(255,190,80,0)');
@@ -343,6 +357,12 @@ function genChunk(cx,cy){
   for(let k=0;k<groups;k++){const gx=ox+R()*CH,gy=oy+R()*CH,n=(forest?22:10)+Math.floor(R()*12),sp=80+R()*120;
     for(let i=0;i<n;i++){const a=R()*6.28,d=Math.sqrt(R())*sp*1.6;place(gx+Math.cos(a)*d,gy+Math.sin(a)*d)}}
   for(let i=0;i<14;i++)place(ox+R()*CH,oy+R()*CH);
+  // schatkisten: verstopt onder de kruin van een boom
+  c.chests=[];
+  const big=c.trees.filter(tr=>tr.kind==='oak'||tr.kind==='pine');
+  const nc=safe?0:(R()<0.45?1:0)+(R()<0.12?1:0);
+  for(let i=0;i<nc&&big.length;i++){const tr=big[Math.floor(R()*big.length)];
+    c.chests.push({x:tr.x+(R()-.5)*20,y:tr.y-28*tr.s,opened:false,coins:Math.round(15+R()*20+lvl*4)})}
   return c;
 }
 function makeCamp(c,x,y,lvl,isCastle,R){
@@ -441,9 +461,9 @@ function makeBuilding(kind,x,y,team='blue'){
 
 // ---------- spelstatus ----------
 const SAVE='muntjesoorlog_munten';
-let coins=+(localStorage.getItem(SAVE)||10);
+let coins=+(localStorage.getItem(SAVE)||100);
 let units=[],bullets=[],coinItems=[],buildings=[],parts=[],texts=[],camps=[];
-let player,cam={x:0,y:0},running=false,respawnTimer=0,t=0,kills=0,campsWon=0,castlesWon=0,active=[];
+let chestsFound=0,player,cam={x:0,y:0},running=false,respawnTimer=0,t=0,kills=0,campsWon=0,castlesWon=0,active=[];
 
 const SHOP=[
   {name:'Soldaat',price:5,icon:g=>drawSoldier(g,35,30,'blue',0.4,0,0,false)},
@@ -552,7 +572,8 @@ function respawnPoint(){
 function start(){
   units=[];bullets=[];coinItems=[];buildings=[];parts=[];texts=[];camps=[];chunks.clear();canvasCache.length=0;
   player=makeUnit('player','blue',START.x,START.y);units.push(player);
-  kills=0;campsWon=0;castlesWon=0;running=true;
+  kills=0;campsWon=0;castlesWon=0;chestsFound=0;running=true;
+  if(coins<100)addCoins(100-coins); // elk spel begin je met minstens 100 muntjes
   cam.x=player.x-W/2;cam.y=player.y-H/2;
   ensureChunks();updateShop();say('Ga op ontdekking!',3);
 }
@@ -736,6 +757,12 @@ function update(dt){
   }
   bullets=bullets.filter(b=>b.life>0);
   if(units.some(u=>!u.alive&&u!==player))units=units.filter(u=>u.alive||u===player);
+  // schatkisten openen
+  if(player.alive)nearChunks(player.x,player.y,c=>{if(c.chests)for(const ch of c.chests){
+    if(ch.opened||Math.hypot(ch.x-player.x,ch.y-player.y)>32)continue;
+    ch.opened=true;chestsFound++;dropCoins(ch.x,ch.y-10,ch.coins);sparkle(ch.x,ch.y-20);
+    floatText(ch.x,ch.y-50,'Schat gevonden! +'+ch.coins,'#ffd54f',true);say('💰 Schatkist gevonden!',2.5);
+    [523,659,784,1047,1319].forEach((f,j)=>setTimeout(()=>snd(f,0.18,'triangle',0.06),j*80))}});
   // muntjes
   for(const c of coinItems){
     c.age+=dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.vx*=0.9;c.vy*=0.9;
@@ -786,6 +813,8 @@ function draw(){
     ctx.fillStyle='#e0a800';circ(ctx,0,0,10);ctx.fillStyle='#ffd54f';circ(ctx,0,0,7.5);ctx.fillStyle='#fff8c4';circ(ctx,-2,-3,2.5);ctx.restore()}
   // alles op diepte
   const list=[];
+  for(let cx=Math.floor(vx0/CH);cx<=Math.floor(vx1/CH);cx++)for(let cy=Math.floor(vy0/CH);cy<=Math.floor(vy1/CH);cy++){
+    const c=chunks.get(chunkKey(cx,cy));if(c&&c.chests)for(const ch of c.chests)if(vis(ch))list.push({y:ch.y,f:()=>drawChest(ctx,ch.x,ch.y,ch.opened,t)})}
   for(const tr of trees)list.push({y:tr.y,f:()=>{const sp=SPR[tr.kind][tr.v];ctx.drawImage(sp.c,tr.x-sp.ax*tr.s,tr.y-sp.ay*tr.s,sp.c.width*tr.s,sp.c.height*tr.s)}});
   for(const k of camps){if(k.cleared&&!k.tents.length)continue;
     for(const te of k.tents)if(vis(te))list.push({y:te.y,f:()=>drawTent(ctx,te.x,te.y)});
@@ -800,9 +829,12 @@ function draw(){
     else drawSoldier(ctx,u.x,u.y,u.team,u.dir,u.walk,u.flash,u===player,u.lvl||0);
     if(u.spin)ctx.restore();
     if(u.hp<u.maxhp)hpBar(u.x,u.y-u.r-(u===player?22:18),u.type==='tank'?50:30,u.hp/u.maxhp);
-    if(u.team==='red'&&u.state==='chase'){ctx.fillStyle='#ffeb3b';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('!',u.x,u.y-u.r-24)}
-    if(u===player){ctx.fillStyle='#ffeb3b';ctx.beginPath();const ay=u.y-50+Math.sin(t*5)*3;ctx.moveTo(u.x-7,ay);ctx.lineTo(u.x+7,ay);ctx.lineTo(u.x,ay+9);ctx.fill()}}});
+    if(u.team==='red'&&u.state==='chase'){ctx.fillStyle='#ffeb3b';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('!',u.x,u.y-u.r-24)}}});
   list.sort((a,b)=>a.y-b.y);for(const l of list)l.f();
+  // bovenop de bomen: pijltje boven de speler en glinsters van verstopte schatkisten
+  if(player.alive){ctx.fillStyle='#ffeb3b';ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=2;ctx.beginPath();const ay=player.y-50+Math.sin(t*5)*3;ctx.moveTo(player.x-8,ay);ctx.lineTo(player.x+8,ay);ctx.lineTo(player.x,ay+10);ctx.closePath();ctx.fill();ctx.stroke()}
+  for(const c of visChunks)if(c.chests)for(const ch of c.chests){if(ch.opened)continue;const k=Math.sin(t*2.2+ch.x*0.13);
+    if(k>0.8){ctx.globalAlpha=(k-0.8)*5;ctx.fillStyle='#fffde7';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('✦',ch.x+10,ch.y-40+Math.sin(t*6)*3);ctx.globalAlpha=1}}
   for(const b of buildings){if(!b.jet||!b.near)continue;const o=b.jet,sx=b.x-48,sy=b.y-78,mx=(sx+o.x)/2,my=Math.min(sy,o.y)-60;
     ctx.lineCap='round';
     ctx.strokeStyle='rgba(33,150,243,.55)';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(mx,my,o.x,o.y-8);ctx.stroke();
@@ -849,7 +881,7 @@ function draw(){
   // hud
   const blues=units.filter(u=>u.alive&&u.team==='blue'&&u!==player).length;
   const far=Math.round(Math.hypot(player.x-START.x,player.y-START.y)/100);
-  document.getElementById('hud').innerHTML=`🪙 <b>${coins}</b> muntjes<br>❤️ ${Math.ceil(Math.max(0,player.hp))} &nbsp; 💙 team: ${blues}<br>⭐ ${kills} plops &nbsp; ⛺ ${campsWon} kampen &nbsp; 🏰 ${castlesWon} kastelen<br>🧭 ${far} m van huis`+
+  document.getElementById('hud').innerHTML=`🪙 <b>${coins}</b> muntjes<br>❤️ ${Math.ceil(Math.max(0,player.hp))} &nbsp; 💙 team: ${blues}<br>⭐ ${kills} plops &nbsp; ⛺ ${campsWon} kampen &nbsp; 🏰 ${castlesWon} kastelen &nbsp; 💰 ${chestsFound} schatten<br>🧭 ${far} m van huis`+
     (player.alive?'':`<br>Terug over ${Math.ceil(respawnTimer)}...`);
 }
 
