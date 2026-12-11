@@ -237,6 +237,22 @@ function drawTent(g,x,y){
   g.fillStyle='#3a1f15';g.beginPath();g.moveTo(-10,4);g.lineTo(0,-22);g.lineTo(10,4);g.fill();
   g.restore();
 }
+function drawTower(g,x,y,t){
+  g.save();g.translate(x,y);
+  g.fillStyle='rgba(0,0,0,.25)';ell(g,0,40,46,11);
+  g.strokeStyle='#6d4422';g.lineWidth=7;g.lineCap='round';
+  g.beginPath();g.moveTo(-30,40);g.lineTo(-20,-30);g.moveTo(30,40);g.lineTo(20,-30);g.stroke();
+  g.lineWidth=4;g.beginPath();g.moveTo(-27,25);g.lineTo(25,0);g.moveTo(27,25);g.lineTo(-25,0);g.moveTo(-24,-5);g.lineTo(24,-5);g.stroke();
+  g.strokeStyle='#8d6e63';g.lineWidth=2;for(let i=0;i<5;i++){g.beginPath();g.moveTo(-6,38-i*12);g.lineTo(6,38-i*12);g.stroke()}
+  g.fillStyle='#8d5a2b';rr(g,-34,-42,68,14,3);
+  g.fillStyle='#a1693a';g.fillRect(-30,-70,60,28);
+  g.fillStyle='#5d3714';for(let i=-26;i<30;i+=10)g.fillRect(i,-70,2,28);
+  g.fillStyle='#3a2414';rr(g,-12,-64,24,12,3);
+  g.fillStyle='#c0392b';g.beginPath();g.moveTo(-38,-68);g.lineTo(0,-96);g.lineTo(38,-68);g.fill();
+  g.fillStyle='#6b4a2a';g.fillRect(-1,-118,3,24);
+  g.fillStyle='#d63c3c';const w=Math.sin(t*4)*3;g.beginPath();g.moveTo(2,-118);g.quadraticCurveTo(10,-118+w,18,-112);g.lineTo(2,-106);g.fill();
+  g.restore();
+}
 function drawChest(g,x,y,open,t){
   g.save();g.translate(x,y);
   g.fillStyle='rgba(0,0,0,.25)';ell(g,0,8,22,6);
@@ -334,8 +350,10 @@ function genChunk(cx,cy){
   // kamp of kasteel
   const roll=R();
   if(!safe){
-    if(roll<0.16&&lvl>=1.4)makeCamp(c,ox+250+R()*(CH-500),oy+250+R()*(CH-500),lvl,true,R);
-    else if(roll<0.62)makeCamp(c,ox+250+R()*(CH-500),oy+250+R()*(CH-500),lvl,false,R);
+    const px=ox+250+R()*(CH-500),py=oy+250+R()*(CH-500);
+    if(roll<0.12&&lvl>=2.2)makeCamp(c,px,py,lvl,'star',R);
+    else if(roll<0.32&&lvl>=1.4)makeCamp(c,px,py,lvl,'sq',R);
+    else if(roll<0.64)makeCamp(c,px,py,lvl,'tri',R);
   }
   // vijvers
   const np=R()<0.4?1+(R()<0.3?1:0):0;
@@ -365,21 +383,27 @@ function genChunk(cx,cy){
     c.chests.push({x:tr.x+(R()-.5)*20,y:tr.y-28*tr.s,opened:false,coins:Math.round(15+R()*20+lvl*4)})}
   return c;
 }
-function makeCamp(c,x,y,lvl,isCastle,R){
-  const camp={x,y,members:[],cleared:false,castle:null,tents:[],fire:null,spawnT:0,maxGuards:0,lvl};
+function makeCamp(c,x,y,lvl,kind,R){
+  const camp={x,y,kind,members:[],cleared:false,castle:null,tents:[],fire:null,spawnT:0,maxGuards:0,lvl};
   const strength=Math.min(12,Math.floor(3+lvl*0.9+R()*2));
-  if(isCastle){
+  if(kind==='tri'){ // makkelijk: een paar soldaatjes bij een tentje
+    camp.lvl=lvl*0.3;
+    camp.tents.push({x:x-60+R()*20,y:y-50-R()*15});camp.fire={x,y:y+20};
+    const n=Math.min(4,2+Math.floor(R()*2)+Math.floor(lvl*0.15));
+    for(let i=0;i<n;i++){const a=i/n*6.28+R();addGuard(camp,'soldier',x+Math.cos(a)*(55+R()*30),y+30+Math.sin(a)*(40+R()*20))}
+  }else if(kind==='sq'){ // gemiddeld: houten uitkijktoren, meer soldaten
+    camp.lvl=lvl*0.6;
+    const b=makeBuilding('tower',x,y-30,'red');b.hp=b.maxhp=380+lvl*30;b.camp=camp;camp.castle=b;buildings.push(b);
+    camp.tents.push({x:x-110,y:y-20},{x:x+110,y:y-10});camp.fire={x,y:y+70};
+    const n=Math.min(9,5+Math.floor(lvl*0.4+R()*2));
+    for(let i=0;i<n;i++){const a=i/n*6.28+R()*0.3;addGuard(camp,'soldier',x+Math.cos(a)*(120+R()*30),y+40+Math.sin(a)*(80+R()*20))}
+    if(lvl>3&&R()<0.5)addGuard(camp,'tank',x,y+150);
+  }else{ // ster: sterk, kasteel met heel veel soldaten (zoals vroeger de vierkanten)
     const b=makeBuilding('castle',x,y,'red');b.hp=b.maxhp=700+lvl*60;b.camp=camp;camp.castle=b;buildings.push(b);
-    camp.maxGuards=Math.min(14,strength+2);
+    camp.maxGuards=Math.min(16,strength+5);
     for(let i=0;i<camp.maxGuards;i++){const a=i/camp.maxGuards*6.28;addGuard(camp,'soldier',x+Math.cos(a)*160,y+Math.sin(a)*120+30)}
     const nt=Math.min(3,1+Math.floor(lvl/3));
     for(let i=0;i<nt;i++)addGuard(camp,'tank',x+(i-1)*90,y+140);
-  }else{
-    const nt=1+Math.floor(R()*2);
-    for(let i=0;i<nt;i++)camp.tents.push({x:x+(i?70:-70)+R()*20,y:y-50-R()*20});
-    camp.fire={x,y:y+20};
-    for(let i=0;i<strength;i++){const a=i/strength*6.28+R();addGuard(camp,'soldier',x+Math.cos(a)*(60+R()*40),y+30+Math.sin(a)*(45+R()*30))}
-    if(lvl>3.5&&R()<0.4)addGuard(camp,'tank',x+110,y+60);
   }
   c.camps.push(camp);camps.push(camp);
 }
@@ -454,6 +478,7 @@ function makeUnit(type,team,x,y){
   return u;
 }
 function makeBuilding(kind,x,y,team='blue'){
+  if(kind==='tower')return {kind,team,x,y,r:42,hp:400,maxhp:400,heal:0,healR:0,fire:1.9,dmg:9,range:340,cool:0,flash:0};
   return kind==='castle'
     ?{kind,team,x,y,r:72,hp:700,maxhp:700,heal:15,healR:210,fire:1.1,dmg:22,range:400,cool:0,flash:0}
     :{kind,team,x,y,r:48,hp:280,maxhp:280,heal:10,healR:160,fire:0,flash:0};
@@ -599,7 +624,8 @@ function damage(o,d){
   if(o.hp>0)return;
   if(o.kind){ // gebouw kapot
     poof(o.x,o.y,30,true);buildings=buildings.filter(b=>b!==o);snd(90,0.5,'sawtooth',0.07,-50);
-    if(o.team==='red'){castlesWon++;dropCoins(o.x,o.y+40,20);floatText(o.x,o.y-60,'Kasteel veroverd! 🏰','#fff59d',true);say('Kasteel veroverd! 🎉',3);checkCamp(o.camp)}
+    if(o.team==='red'&&o.kind==='tower'){dropCoins(o.x,o.y+30,10);floatText(o.x,o.y-60,'Toren omver! +10','#fff59d',true);snd(200,0.4,'triangle',0.06,-120);checkCamp(o.camp)}
+    else if(o.team==='red'){castlesWon++;dropCoins(o.x,o.y+40,20);floatText(o.x,o.y-60,'Kasteel veroverd! 🏰','#fff59d',true);say('Kasteel veroverd! 🎉',3);checkCamp(o.camp)}
     else floatText(o.x,o.y-40,'Boem! Kapot!','#ffcdd2');
     updateShop();return;
   }
@@ -613,7 +639,7 @@ function checkCamp(camp){
   if(camp.castle&&camp.castle.hp>0)return;
   if(camp.members.some(m=>m.alive))return;
   camp.cleared=true;
-  if(!camp.castle){campsWon++;dropCoins(camp.x,camp.y,5);floatText(camp.x,camp.y-60,'Kamp verslagen! +5','#fff59d',true);say('Kamp verslagen! 🎉');
+  if(camp.kind!=='star'){campsWon++;const bonus=camp.kind==='sq'?10:5;dropCoins(camp.x,camp.y,bonus);floatText(camp.x,camp.y-60,'Kamp verslagen! +'+bonus,'#fff59d',true);say(camp.kind==='sq'?'Vierkant-kamp verslagen! 🎉':'Kamp verslagen! 🎉');
     snd(660,0.15,'triangle',0.06);setTimeout(()=>snd(990,0.25,'triangle',0.06),150)}
 }
 function moveUnit(u,dx,dy,dt,sp=1){
@@ -730,7 +756,7 @@ function update(dt){
         if(Math.random()<dt*30)parts.push({x:best.x+rand(-12,12),y:best.y-rand(0,18),vx:rand(-90,90),vy:rand(-120,-20),life:.5,max:.5,size:rand(3,6),color:'#81d4fa',kind:'drop'});
         if(Math.random()<dt*4)snd(rand(200,400),0.08,'sawtooth',0.012)}
     }
-    if(b.team==='red'&&b.camp){const cp=b.camp;cp.spawnT-=dt;
+    if(b.team==='red'&&b.camp&&b.kind==='castle'){const cp=b.camp;cp.spawnT-=dt;
       if(cp.spawnT<=0){cp.spawnT=10;const alive=cp.members.filter(m=>m.alive).length;
         if(alive<cp.maxGuards&&!active.some(o=>o.team==='blue'&&dist(o,b)<550)){
           cp.members=cp.members.filter(m=>m.alive);const a=rand(0,6.28);addGuard(cp,'soldier',b.x+Math.cos(a)*160,b.y+Math.sin(a)*120+30).x=b.x}}}
@@ -820,7 +846,7 @@ function draw(){
     for(const te of k.tents)if(vis(te))list.push({y:te.y,f:()=>drawTent(ctx,te.x,te.y)});
     if(k.fire&&vis(k.fire))list.push({y:k.fire.y,f:()=>k.cleared?drawFire(ctx,k.fire.x,k.fire.y,0):drawFire(ctx,k.fire.x,k.fire.y,t)});}
   for(const b of buildings){if(!vis(b))continue;list.push({y:b.y+30,f:()=>{
-    if(b.kind==='castle')drawCastle(ctx,b.x,b.y,t,b.team,b.lvl||0);else drawHospital(ctx,b.x,b.y,b.lvl||0);
+    if(b.kind==='castle')drawCastle(ctx,b.x,b.y,t,b.team,b.lvl||0);else if(b.kind==='tower')drawTower(ctx,b.x,b.y,t);else drawHospital(ctx,b.x,b.y,b.lvl||0);
     if(b.flash>0){ctx.globalAlpha=.4;ctx.fillStyle='#fff';circ(ctx,b.x,b.y,b.r);ctx.globalAlpha=1}
     hpBar(b.x,b.y-b.r-(b.kind==='castle'?38:20),b.r*1.4,b.hp/b.maxhp)}})}
   for(const u of units)if(u.alive&&vis(u))list.push({y:u.y,f:()=>{
@@ -860,7 +886,9 @@ function draw(){
   ctx.save();ctx.beginPath();ctx.rect(mx,my,ms,ms);ctx.clip();
   for(const c of chunks.values()){for(const p of c.ponds)if(inM(p.x,p.y)){const [a,b]=toM(p.x,p.y);ctx.fillStyle='#4a8cc0';ell(ctx,a,b,p.r*sc,p.r*sc*p.sq)}}
   for(const k of camps){if(k.cleared||!inM(k.x,k.y))continue;const [a,b]=toM(k.x,k.y);
-    ctx.fillStyle=k.castle?'#8b0000':'#d63c3c';if(k.castle)ctx.fillRect(a-5,b-5,10,10);else{ctx.beginPath();ctx.moveTo(a,b-6);ctx.lineTo(a+6,b+4);ctx.lineTo(a-6,b+4);ctx.fill()}}
+    if(k.kind==='star'){ctx.fillStyle='#8b0000';ctx.beginPath();for(let i=0;i<10;i++){const r=i%2?3.2:7.5,an=-Math.PI/2+i*Math.PI/5;ctx.lineTo(a+Math.cos(an)*r,b+Math.sin(an)*r)}ctx.closePath();ctx.fill()}
+    else if(k.kind==='sq'){ctx.fillStyle='#b71c1c';ctx.fillRect(a-5,b-5,10,10)}
+    else{ctx.fillStyle='#ef5350';ctx.beginPath();ctx.moveTo(a,b-6);ctx.lineTo(a+6,b+4);ctx.lineTo(a-6,b+4);ctx.fill()}}
   for(const b of buildings){if(b.team!=='blue'||!inM(b.x,b.y))continue;const [a,c]=toM(b.x,b.y);ctx.fillStyle=b.kind==='castle'?'#1e40af':'#fff';ctx.fillRect(a-4,c-4,8,8)}
   for(const u of active){if(u.team!=='blue'||u===player)continue;const [a,b]=toM(u.x,u.y);ctx.fillStyle='#2c5aa0';circ(ctx,a,b,2)}
   if(!inM(START.x,START.y)){const ang=Math.atan2(START.y-player.y,START.x-player.x);ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.fillText('🏠',mx+ms/2+Math.cos(ang)*88,my+ms/2+Math.sin(ang)*88+4)}
