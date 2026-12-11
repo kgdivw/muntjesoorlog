@@ -37,7 +37,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Je muntjes blijven bewaard op je account.</p>
+  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -52,7 +52,7 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['1','2','3','4
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const mouse={x:0,y:0,down:false};
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
-cv.addEventListener('mousedown',e=>{if(e.button===0)mouse.down=true});
+cv.addEventListener('mousedown',e=>{if(e.button!==0)return;if(tapSell(e.clientX,e.clientY))return;mouse.down=true});
 addEventListener('mouseup',()=>mouse.down=false);
 addEventListener('blur',()=>{mouse.down=false;for(const k in keys)keys[k]=false});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -60,6 +60,9 @@ let touchMode=false;const sticks={move:null,aim:null};
 function onTouch(e){
   e.preventDefault();touchMode=true;
   for(const tc of e.changedTouches){
+    if(e.type==='touchstart'&&sellTouch(tc))continue;
+    if(e.type==='touchend'&&pendingTap&&pendingTap.id===tc.identifier){const pt=pendingTap;pendingTap=null;
+      if(Math.hypot(tc.clientX-pt.x,tc.clientY-pt.y)<25)openSell(pt.obj);continue}
     if(e.type==='touchstart'){const side=tc.clientX<W/2?'move':'aim';
       if(!sticks[side])sticks[side]={id:tc.identifier,bx:tc.clientX,by:tc.clientY,x:tc.clientX,y:tc.clientY}}
     for(const k of ['move','aim']){const s=sticks[k];if(!s||s.id!==tc.identifier)continue;
@@ -70,6 +73,54 @@ function onTouch(e){
 }
 for(const ev of ['touchstart','touchmove','touchend','touchcancel'])cv.addEventListener(ev,onTouch,{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
+
+// ---------- verkopen ----------
+let sellSel=null,sellTimer=0,sellBox=null,pendingTap=null;
+const PRICE={soldier:5,tank:20,hospital:15,castle:30};
+function pickOwn(sx,sy){
+  if(!running)return null;
+  const wx=sx+cam.x,wy=sy+cam.y;
+  for(const b of buildings)if(b.team==='blue'&&Math.hypot(b.x-wx,b.y-wy)<b.r)return b;
+  let best=null,bd=1e9;
+  for(const u of units){if(!u.alive||u.team!=='blue'||u===player)continue;const d=Math.hypot(u.x-wx,u.y-(wy+4));if(d<u.r+10&&d<bd){bd=d;best=u}}
+  return best;
+}
+function hitBox(x,y){return sellBox&&x>=sellBox.x&&x<=sellBox.x+sellBox.w&&y>=sellBox.y&&y<=sellBox.y+sellBox.h}
+function openSell(o){sellSel=o;sellTimer=5;snd(700,0.06,'triangle',0.04)}
+function sellNow(){
+  const o=sellSel;sellSel=null;if(!o)return;
+  const p=PRICE[o.kind||o.type];
+  if(o.kind)buildings=buildings.filter(b=>b!==o);else o.alive=false;
+  poof(o.x,o.y,o.kind?24:12,true);floatText(o.x,o.y-30,'Verkocht! +'+p,'#ffe082',true);
+  addCoins(p);snd(1000,0.1,'triangle',0.06,500);setTimeout(()=>snd(1400,0.15,'triangle',0.06),90);
+}
+// muis: true = klik is opgebruikt (niet schieten)
+function tapSell(x,y){
+  if(sellSel){if(hitBox(x,y)){if(x>sellBox.x+sellBox.w-34)sellSel=null;else sellNow();return true}sellSel=null}
+  const o=pickOwn(x,y);if(o){openSell(o);return true}
+  return false;
+}
+function sellTouch(tc){
+  if(sellSel){if(hitBox(tc.clientX,tc.clientY)){if(tc.clientX>sellBox.x+sellBox.w-34)sellSel=null;else sellNow();return true}sellSel=null}
+  const o=pickOwn(tc.clientX,tc.clientY);
+  if(o){pendingTap={id:tc.identifier,obj:o,x:tc.clientX,y:tc.clientY};return true}
+  return false;
+}
+function drawSellBox(){
+  sellBox=null;
+  if(!sellSel)return;
+  const o=sellSel;
+  if((o.kind&&!buildings.includes(o))||(!o.kind&&!o.alive)){sellSel=null;return}
+  const p=PRICE[o.kind||o.type],sx=o.x-cam.x,sy=o.y-cam.y-(o.kind?(o.kind==='castle'?120:80):(o.r+42));
+  const w=170,h=46,x=Math.max(6,Math.min(W-w-6,sx-w/2)),y=Math.max(6,sy-h);
+  sellBox={x,y,w,h};
+  ctx.strokeStyle='#ffeb3b';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(o.x-cam.x,o.y-cam.y,(o.r||20)+10,0,6.28);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(0,0,0,.25)';rr(ctx,x+3,y+4,w,h,14);
+  ctx.fillStyle='#fff8e1';rr(ctx,x,y,w,h,14);ctx.strokeStyle='#8d6e63';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.stroke();
+  ctx.fillStyle='#43a047';rr(ctx,x+5,y+5,w-44,h-10,10);
+  ctx.fillStyle='#fff';ctx.font='bold 17px "Comic Sans MS",sans-serif';ctx.textAlign='center';ctx.fillText('Verkoop 🪙'+p,x+5+(w-44)/2,y+h/2+6);
+  ctx.fillStyle='#e53935';rr(ctx,x+w-35,y+5,30,h-10,10);ctx.fillStyle='#fff';ctx.fillText('✖',x+w-20,y+h/2+6);
+}
 
 // ---------- geluid ----------
 let AC=null;
@@ -539,6 +590,7 @@ function update(dt){
     respawnTimer-=dt;
     if(respawnTimer<=0){const p=respawnPoint();player.x=p.x;player.y=p.y;player.hp=player.maxhp;player.alive=true;poof(p.x,p.y,10,true);say('Daar ben je weer!')}
   }
+  if(sellSel){sellTimer-=dt;if(sellTimer<=0)sellSel=null}
   ensureChunks();
   // alleen wat dichtbij is doet mee
   active=units.filter(u=>u.alive&&Math.abs(u.x-player.x)<1700&&Math.abs(u.y-player.y)<1400);
@@ -672,6 +724,7 @@ function draw(){
   else{const [a,b]=toM(START.x,START.y);ctx.font='12px sans-serif';ctx.fillText('🏠',a,b+4)}
   ctx.restore();
   ctx.fillStyle='#ffeb3b';ctx.strokeStyle='#333';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(mx+ms/2,my+ms/2,4.5,0,6.28);ctx.fill();ctx.stroke();
+  drawSellBox();
   // duimsticks op de tablet
   if(touchMode){
     const drawStick=(s,hx,hy,label)=>{
