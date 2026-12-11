@@ -407,8 +407,8 @@ function makeUnit(type,team,x,y){
   const u={type,team,x,y,r:T.r,hp:T.hp,maxhp:T.hp,speed:T.speed,fire:T.fire,dmg:T.dmg,range:T.range,bspeed:T.bspeed,
     cool:Math.random()*T.fire,dir:0,walk:0,flash:0,id:Math.random(),alive:true};
   if(team==='red'){
-    if(type==='soldier'){u.hp=u.maxhp=30;u.dmg=5;u.fire=1.1;u.speed=82}
-    if(type==='tank'){u.hp=u.maxhp=170;u.dmg=16;u.fire=1.8;u.speed=58}
+    if(type==='soldier'){u.hp=u.maxhp=30;u.dmg=5;u.fire=1.1;u.speed=33}
+    if(type==='tank'){u.hp=u.maxhp=170;u.dmg=16;u.fire=1.8;u.speed=23}
   }
   return u;
 }
