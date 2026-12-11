@@ -687,9 +687,13 @@ function update(dt){
     }}
     b.jet=null;
     if(b.water){ // waterkanon spuit indringers weg
-      const nx=b.x-63,ny=b.y-80;let best=null,bd=330;
-      for(const o of active){if(o.team===b.team)continue;const d=Math.hypot(o.x-nx,o.y-ny);if(d<bd){bd=d;best=o}}
-      if(best){b.jet=best;const L=b.lvl||1,dx=best.x-b.x,dy=best.y-b.y,l=Math.hypot(dx,dy)||1,push=(best.type==='tank'?110:240)*(1+0.3*(L-1));
+      const L=b.lvl||1,reach=520+40*(L-1);
+      // blijf op hetzelfde doelwit spuiten tot het buiten bereik is, dan de dichtstbijzijnde volgende
+      let best=null;
+      if(b.jetT&&b.jetT.alive&&dist(b.jetT,b)<reach)best=b.jetT;
+      else{let bd=reach;for(const o of active){if(o.team===b.team)continue;const d=dist(o,b);if(d<bd){bd=d;best=o}}}
+      b.jetT=best;
+      if(best){b.jet=best;best.cool=Math.max(best.cool,0.4);const dx=best.x-b.x,dy=best.y-b.y,l=Math.hypot(dx,dy)||1,push=(best.type==='tank'?160:260)*(1+0.3*(L-1));
         best.x+=dx/l*push*dt;best.y+=dy/l*push*dt;best.flash=0.05;
         best.wet=(best.wet||0)+dt;if(best.wet>0.5){best.wet=0;damage(best,3*L)}
         if(Math.random()<dt*30)parts.push({x:best.x+rand(-12,12),y:best.y-rand(0,18),vx:rand(-90,90),vy:rand(-120,-20),life:.5,max:.5,size:rand(3,6),color:'#81d4fa',kind:'drop'});
