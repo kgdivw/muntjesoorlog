@@ -42,7 +42,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 blauwe vlag), dan zijn alle vijandkampen weer vol. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -380,7 +380,7 @@ function genChunk(cx,cy){
   const big=c.trees.filter(tr=>tr.kind==='oak'||tr.kind==='pine');
   const nc=safe?0:(R()<0.45?1:0)+(R()<0.12?1:0);
   for(let i=0;i<nc&&big.length;i++){const tr=big[Math.floor(R()*big.length)];
-    c.chests.push({x:tr.x+(R()-.5)*20,y:tr.y-28*tr.s,opened:false,coins:Math.round(15+R()*20+lvl*4)})}
+    const key=cx+','+cy+'#'+i;c.chests.push({key,x:tr.x+(R()-.5)*20,y:tr.y-28*tr.s,opened:openedChests.has(key),coins:Math.round(15+R()*20+lvl*4)})}
   return c;
 }
 function makeCamp(c,x,y,lvl,kind,R){
@@ -454,6 +454,24 @@ function renderChunk(c){
 }
 const canvasCache=[];
 function chunkDist(c){return Math.hypot(c.ox+CH/2-player.x,c.oy+CH/2-player.y)}
+const openedChests=new Set();
+// terug thuis: alle vijandkampen opnieuw vol, alsof ze nooit veroverd zijn
+let wasAway=false,campsChanged=false;
+function refillCamps(){
+  const oldCanvas=new Map();for(const [k,c] of chunks)if(c.canvas)oldCanvas.set(k,c.canvas);
+  units=units.filter(u=>u.team!=='red');buildings=buildings.filter(b=>b.team!=='red');bullets=bullets.filter(b=>b.team!=='red');
+  camps=[];chunks.clear();canvasCache.length=0;
+  ensureChunks();
+  for(const [k,c] of chunks){const cvs=oldCanvas.get(k);if(cvs){c.canvas=cvs;canvasCache.push(c)}}
+}
+function checkHome(){
+  const d=Math.hypot(player.x-START.x,player.y-START.y);
+  if(d>700)wasAway=true;
+  if(wasAway&&d<HOME_R&&player.alive){wasAway=false;
+    if(campsChanged){refillCamps();campsChanged=false;say('🏠 Thuis! De vijandkampen zijn weer vol.',3);
+      [392,523,659].forEach((f,j)=>setTimeout(()=>snd(f,0.2,'triangle',0.05),j*120))}}
+}
+const HOME_R=170;
 function ensureChunks(){
   const pcx=Math.floor(player.x/CH),pcy=Math.floor(player.y/CH);
   for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)getChunk(pcx+dx,pcy+dy);
@@ -597,7 +615,7 @@ function respawnPoint(){
 function start(){
   units=[];bullets=[];coinItems=[];buildings=[];parts=[];texts=[];camps=[];chunks.clear();canvasCache.length=0;
   player=makeUnit('player','blue',START.x,START.y);units.push(player);
-  kills=0;campsWon=0;castlesWon=0;chestsFound=0;running=true;
+  kills=0;campsWon=0;castlesWon=0;chestsFound=0;running=true;openedChests.clear();wasAway=false;campsChanged=false;
   if(coins<100)addCoins(100-coins); // elk spel begin je met minstens 100 muntjes
   cam.x=player.x-W/2;cam.y=player.y-H/2;
   ensureChunks();updateShop();say('Ga op ontdekking!',3);
@@ -624,6 +642,7 @@ function damage(o,d){
   if(o.hp>0)return;
   if(o.kind){ // gebouw kapot
     poof(o.x,o.y,30,true);buildings=buildings.filter(b=>b!==o);snd(90,0.5,'sawtooth',0.07,-50);
+    if(o.team==='red')campsChanged=true;
     if(o.team==='red'&&o.kind==='tower'){dropCoins(o.x,o.y+30,10);floatText(o.x,o.y-60,'Toren omver! +10','#fff59d',true);snd(200,0.4,'triangle',0.06,-120);checkCamp(o.camp)}
     else if(o.team==='red'){castlesWon++;dropCoins(o.x,o.y+40,20);floatText(o.x,o.y-60,'Kasteel veroverd! 🏰','#fff59d',true);say('Kasteel veroverd! 🎉',3);checkCamp(o.camp)}
     else floatText(o.x,o.y-40,'Boem! Kapot!','#ffcdd2');
@@ -631,7 +650,7 @@ function damage(o,d){
   }
   o.alive=false;poof(o.x,o.y,o.type==='tank'?22:12,true);
   floatText(o.x,o.y-20,'Plop!','#fff');snd(300,0.15,'triangle',0.05,-200);
-  if(o.team==='red'){kills++;dropCoins(o.x,o.y,o.type==='tank'?4:1);checkCamp(o.camp)}
+  if(o.team==='red'){kills++;campsChanged=true;dropCoins(o.x,o.y,o.type==='tank'?4:1);checkCamp(o.camp)}
   if(o===player){respawnTimer=3;say('Oei! Even uitrusten...',2.5)}
 }
 function checkCamp(camp){
@@ -712,6 +731,7 @@ function update(dt){
     if(respawnTimer<=0){const p=respawnPoint();player.x=p.x;player.y=p.y;player.hp=player.maxhp;player.alive=true;poof(p.x,p.y,10,true);say('Daar ben je weer!')}
   }
   if(sellSel){sellTimer-=dt;if(sellTimer<=0)sellSel=null}
+  checkHome();
   ensureChunks();
   // alleen wat dichtbij is doet mee
   active=units.filter(u=>u.alive&&Math.abs(u.x-player.x)<1700&&Math.abs(u.y-player.y)<1400);
@@ -786,7 +806,7 @@ function update(dt){
   // schatkisten openen
   if(player.alive)nearChunks(player.x,player.y,c=>{if(c.chests)for(const ch of c.chests){
     if(ch.opened||Math.hypot(ch.x-player.x,ch.y-player.y)>32)continue;
-    ch.opened=true;chestsFound++;dropCoins(ch.x,ch.y-10,ch.coins);sparkle(ch.x,ch.y-20);
+    ch.opened=true;openedChests.add(ch.key);chestsFound++;dropCoins(ch.x,ch.y-10,ch.coins);sparkle(ch.x,ch.y-20);
     floatText(ch.x,ch.y-50,'Schat gevonden! +'+ch.coins,'#ffd54f',true);say('💰 Schatkist gevonden!',2.5);
     [523,659,784,1047,1319].forEach((f,j)=>setTimeout(()=>snd(f,0.18,'triangle',0.06),j*80))}});
   // muntjes
@@ -824,6 +844,13 @@ function draw(){
   const visChunks=[];
   for(let cx=Math.floor(cam.x/CH);cx<=Math.floor((cam.x+W)/CH);cx++)for(let cy=Math.floor(cam.y/CH);cy<=Math.floor((cam.y+H)/CH);cy++){
     const c=getChunk(cx,cy);if(!c.canvas)renderChunk(c);ctx.drawImage(c.canvas,c.ox,c.oy);visChunks.push(c)}
+  // thuisbasis
+  if(Math.abs(START.x-player.x)<W&&Math.abs(START.y-player.y)<H){
+    ctx.fillStyle='rgba(74,144,226,.16)';ell(ctx,START.x,START.y,HOME_R,HOME_R*.75);
+    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=4;ctx.setLineDash([16,10]);ctx.beginPath();ctx.ellipse(START.x,START.y,HOME_R,HOME_R*.75,0,0,6.28);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#6b4a2a';ctx.fillRect(START.x-2,START.y-70,4,70);
+    ctx.fillStyle='#4a90e2';const w=Math.sin(t*4)*4;ctx.beginPath();ctx.moveTo(START.x+2,START.y-70);ctx.quadraticCurveTo(START.x+18,START.y-70+w,START.x+34,START.y-62);ctx.lineTo(START.x+2,START.y-52);ctx.fill();
+    ctx.font='bold 18px "Comic Sans MS",sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.4)';ctx.strokeText('🏠 Thuis',START.x+14,START.y-80);ctx.fillStyle='#fff';ctx.fillText('🏠 Thuis',START.x+14,START.y-80)}
   // bomen-schaduwen op de grond
   const trees=[];
   for(let cx=Math.floor(vx0/CH);cx<=Math.floor(vx1/CH);cx++)for(let cy=Math.floor(vy0/CH);cy<=Math.floor(vy1/CH);cy++){
