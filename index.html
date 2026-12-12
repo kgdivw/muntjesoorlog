@@ -42,7 +42,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 de gestippelde cirkel), dan zijn alle vijandkampen weer vol. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Koop met de knoppen onderaan (of <b>1 2 3 4</b>) soldaten, tanks, ziekenhuizen en een kasteel. Met de gele <b>⬆</b>-knopjes (of Shift+1–4) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -846,8 +846,6 @@ function draw(){
     const c=getChunk(cx,cy);if(!c.canvas)renderChunk(c);ctx.drawImage(c.canvas,c.ox,c.oy);visChunks.push(c)}
   // thuisbasis
   if(Math.abs(START.x-player.x)<W&&Math.abs(START.y-player.y)<H){
-    ctx.fillStyle='rgba(74,144,226,.16)';ell(ctx,START.x,START.y,HOME_R,HOME_R*.75);
-    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=4;ctx.setLineDash([16,10]);ctx.beginPath();ctx.ellipse(START.x,START.y,HOME_R,HOME_R*.75,0,0,6.28);ctx.stroke();ctx.setLineDash([]);
     ctx.font='bold 18px "Comic Sans MS",sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.4)';ctx.strokeText('🏠 Thuis',START.x,START.y-HOME_R*.75+28);ctx.fillStyle='#fff';ctx.fillText('🏠 Thuis',START.x,START.y-HOME_R*.75+28)}
   // bomen-schaduwen op de grond
   const trees=[];
