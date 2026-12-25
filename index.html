@@ -24,6 +24,11 @@ canvas#c{display:block;cursor:crosshair}
 .btn canvas{display:block;margin:0 auto}
 .price{font-weight:bold;font-size:17px}
 #msg{position:fixed;top:20%;width:100%;text-align:center;font-size:48px;color:#fff;text-shadow:3px 3px 0 #0008;pointer-events:none;transition:opacity .4s}
+#foe{position:fixed;right:14px;top:232px;width:200px;font-family:inherit;font-size:18px;font-weight:bold;padding:7px 4px;border-radius:14px;border:4px solid #fff;background:#e53935;color:#fff;text-shadow:2px 2px 0 #0005;box-shadow:0 4px 0 #8e1b1b;cursor:pointer}
+#foe:active{transform:translateY(3px);box-shadow:none}
+#foe.on{background:#4a90e2;box-shadow:0 4px 0 #2c5aa0}
+.item.foe .btn{background:#ffebee;border-color:#c62828;box-shadow:0 5px 0 #8e1b1b}
+.item.foe .btn.sel{background:#ff8a80}
 #boss{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);font-family:inherit;font-size:24px;font-weight:bold;padding:10px 24px;border-radius:18px;border:4px solid #fff;background:#ffb300;color:#fff;text-shadow:2px 2px 0 #0005;box-shadow:0 5px 0 #c77c00;cursor:pointer;animation:bob 1s ease-in-out infinite alternate}
 #boss:active{box-shadow:none;transform:translateX(-50%) translateY(5px)}
 @keyframes bob{to{margin-top:6px}}
@@ -39,6 +44,7 @@ canvas#c{display:block;cursor:crosshair}
 <div id="hud"></div>
 <div id="shop"></div>
 <div id="msg"></div>
+<button id="foe">😈 Vijanden</button>
 <button id="boss">👑 Ik ben weer de baas!</button>
 <div id="start">
   <h1>🪙 Muntjesoorlog 🪙</h1>
@@ -47,7 +53,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Kies onderaan (of <b>1 2 3 4 5</b>) een soldaat, tank, ziekenhuis, kasteel of <b>helikopter</b> 🚁 en tik dan <b>waar</b> hij moet komen. Zet je iemand ver weg, dan houdt hij daar de wacht tot je hem komt halen. Met de gele <b>⬆</b>-knopjes (of Shift+1–5) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Vlak bij huis ligt een vierkant <b>legioenveld</b> ⚔️: stap erin en je soldaten lopen voortaan in een strakke kolonne achter je (nog eens erin = uit). Maak je rechtsomkeert en duik je in je kolonne, dan word <i>jij</i> een soldaat en neemt de computer het over. Met de knop <b>👑 Ik ben weer de baas</b> (of <b>B</b>) ben je weer de baas. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Kies onderaan (of <b>1 2 3 4 5</b>) een soldaat, tank, ziekenhuis, kasteel of <b>helikopter</b> 🚁 en tik dan <b>waar</b> hij moet komen. Zet je iemand ver weg, dan houdt hij daar de wacht tot je hem komt halen. Met de gele <b>⬆</b>-knopjes (of Shift+1–5) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Vlak bij huis ligt een vierkant <b>legioenveld</b> ⚔️: stap erin en je soldaten lopen voortaan in een strakke kolonne achter je (nog eens erin = uit). Maak je rechtsomkeert en duik je in je kolonne, dan word <i>jij</i> een soldaat en neemt de computer het over. Met de knop <b>👑 Ik ben weer de baas</b> (of <b>B</b>) ben je weer de baas. Wil je meer tegenstanders? Met de rode knop <b>😈 Vijanden</b> zet je zelf rode soldaten, tanks, torens, kastelen en helikopters neer. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -58,7 +64,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // ---------- invoer ----------
 const keys={};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='KeyB'&&running)becomeBoss();if(e.code==='Escape')stopPlacing();const m=/^Digit([1-5])$/.exec(e.code);if(m&&!e.repeat){if(e.shiftKey)upgrade(+m[1]-1);else buy(+m[1]-1)}});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='KeyB'&&running)becomeBoss();if(e.code==='Escape')stopPlacing();const m=/^Digit([1-5])$/.exec(e.code);if(m&&!e.repeat){if(e.shiftKey)upgrade(+m[1]-1);else buy(+m[1]-1+(foeShop?5:0))}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const mouse={x:0,y:0,down:false};
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
@@ -495,7 +501,7 @@ const openedChests=new Set();
 let wasAway=false,campsChanged=false;
 function refillCamps(){
   const oldCanvas=new Map();for(const [k,c] of chunks)if(c.canvas)oldCanvas.set(k,c.canvas);
-  units=units.filter(u=>u.team!=='red');buildings=buildings.filter(b=>b.team!=='red');bullets=bullets.filter(b=>b.team!=='red');
+  units=units.filter(u=>u.team!=='red'||u.own);buildings=buildings.filter(b=>b.team!=='red'||b.own);bullets=bullets.filter(b=>b.team!=='red');
   camps=[];chunks.clear();canvasCache.length=0;
   ensureChunks();
   for(const [k,c] of chunks){const cvs=oldCanvas.get(k);if(cvs){c.canvas=cvs;canvasCache.push(c)}}
@@ -552,9 +558,15 @@ const SHOP=[
   {name:'Ziekenhuis',price:15,icon:g=>{g.save();g.translate(35,34);g.scale(0.5,0.5);drawHospital(g,0,0);g.restore()}},
   {name:'Kasteel',price:30,icon:g=>{g.save();g.translate(35,38);g.scale(0.33,0.33);drawCastle(g,0,0,0);g.restore()}},
   {name:'Helikopter',price:35,icon:g=>{g.save();g.translate(37,28);g.scale(0.72,0.72);drawHeli(g,0,0,'blue',0,0.1,0,0,true);g.restore()}},
+  // rode vijanden om zelf bij te plaatsen: de prijs krijg je terug als je ze verslaat
+  {name:'Soldaat',foe:true,price:1,icon:g=>drawSoldier(g,35,30,'red',0.4,0,0,false)},
+  {name:'Tank',foe:true,price:4,icon:g=>{g.save();g.translate(35,30);g.scale(0.75,0.75);drawTank(g,0,0,'red',-0.3,0,0);g.restore()}},
+  {name:'Toren',foe:true,price:10,icon:g=>{g.save();g.translate(35,34);g.scale(0.42,0.42);drawTower(g,0,0,0);g.restore()}},
+  {name:'Kasteel',foe:true,price:20,icon:g=>{g.save();g.translate(35,38);g.scale(0.33,0.33);drawCastle(g,0,0,0,'red');g.restore()}},
+  {name:'Helikopter',foe:true,price:5,icon:g=>{g.save();g.translate(37,28);g.scale(0.72,0.72);drawHeli(g,0,0,'red',0,0.1,0,0,true);g.restore()}},
 ];
 const shopEl=document.getElementById('shop');
-const KEYS=['soldier','tank','hospital','castle','heli'];
+const KEYS=['soldier','tank','hospital','castle','heli','soldier','tank','tower','castle','heli'];
 const UPC=[[15,30,50],[30,60,100],[20,40,70],[40,80,120],[35,70,110]];
 const UPTXT=[
   ['Soldaten: meer levens, verder en sneller schieten!','Soldaten nog sterker!','Supersoldaten! ★★★'],
@@ -567,21 +579,25 @@ const UPSAVE='muntjesoorlog_upgrades';
 let up={};try{up=JSON.parse(localStorage.getItem(UPSAVE)||'{}')}catch(e){}
 const lvlOf=k=>Math.min(3,up[k]|0);
 SHOP.forEach((s,i)=>{
-  const item=document.createElement('div');item.className='item';
+  const item=document.createElement('div');item.className='item'+(s.foe?' foe':'');s.item=item;if(s.foe)item.style.display='none';
   const ub=document.createElement('button');ub.className='up';ub.onclick=()=>upgrade(i);ub.onmousedown=e=>e.preventDefault();
-  item.append(ub);s.up=ub;
+  if(!s.foe)item.append(ub);s.up=ub;
   const b=document.createElement('button');b.className='btn';
   const c=document.createElement('canvas');c.width=70;c.height=52;s.icon(c.getContext('2d'));
-  b.append(c);b.insertAdjacentHTML('beforeend',`<div>${i+1}. ${s.name}</div><div class="price">🪙 ${s.price}</div>`);
+  b.append(c);b.insertAdjacentHTML('beforeend',`<div>${i%5+1}. ${s.name}</div><div class="price">🪙 ${s.price}</div>`);
   b.onclick=()=>buy(i);b.onmousedown=e=>e.preventDefault();
   item.append(b);shopEl.append(item);s.el=b;
 });
+let foeShop=false;const foeBtn=document.getElementById('foe');
+foeBtn.onclick=()=>{if(!running)return;foeShop=!foeShop;stopPlacing();for(const s of SHOP)s.item.style.display=!!s.foe===foeShop?'':'none';
+  foeBtn.textContent=foeShop?'💙 Mijn team':'😈 Vijanden';foeBtn.classList.toggle('on',foeShop);snd(foeShop?220:520,0.12,'triangle',0.05,foeShop?-60:120)};
+foeBtn.onmousedown=e=>e.preventDefault();
 function hasCastle(){return buildings.some(b=>b.kind==='castle'&&b.team==='blue')}
 function updateShop(){SHOP.forEach((s,i)=>{
   s.el.classList.toggle('no',coins<s.price||(i===3&&hasCastle()));
+  s.el.classList.toggle('sel',placing===i);if(s.foe)return;
   const L=lvlOf(KEYS[i]),dots='★'.repeat(L)+'☆'.repeat(3-L);
   s.up.innerHTML=L>=3?`<span class="dots">${dots}</span> MAX`:`⬆ <span class="dots">${dots}</span> 🪙${UPC[i][L]}`;
-  s.el.classList.toggle('sel',placing===i);
   s.up.classList.toggle('max',L>=3);s.up.classList.toggle('no',L<3&&coins<UPC[i][L]);
 })}
 // niveau toepassen op een blauwe eenheid of gebouw
@@ -626,8 +642,8 @@ function buy(i){
   placing=i;placeTimer=6;sellSel=null;snd(600,0.08,'triangle',0.05,150);updateShop();
 }
 function canPlace(i,x,y){
-  if(i!==2&&i!==3)return true;
-  const r=i===3?72:48;
+  const k=KEYS[i];if(TYPES[k])return true;
+  const r=k==='castle'?72:k==='tower'?42:48;
   if(buildings.some(b=>Math.hypot(b.x-x,b.y-y)<b.r+r))return false;
   let ok=true;nearChunks(x,y,c=>{for(const p of c.ponds)if(Math.hypot(x-p.x,(y-p.y)/p.sq)<p.r+r*0.7)ok=false});return ok;
 }
@@ -639,7 +655,11 @@ function placeAt(x,y){
   if(!canPlace(i,x,y)){say('Hier past het niet!',1.2);snd(150,0.2,'sawtooth',0.04);return}
   addCoins(-s.price);placeTimer=6;
   let o;
-  if(i===2||i===3)buildings.push(o=makeBuilding(k,x,y));
+  if(s.foe){ // own = zelf geplaatst: blijft staan als de kampen weer gevuld worden
+    if(TYPES[k]){units.push(o=makeUnit(k,'red',x+rand(-3,3),y+rand(-3,3)));Object.assign(o,{hx:x,hy:y,wx:x,wy:y,wt:1,state:'idle',dir:Math.random()*6.28})}
+    else buildings.push(o=makeBuilding(k,x,y,'red'));
+    o.own=true}
+  else if(i===2||i===3)buildings.push(o=makeBuilding(k,x,y));
   else{units.push(o=makeUnit(k,'blue',x+rand(-3,3),y+rand(-3,3)));if(!legion&&dist(o,me)>POST_D)o.post={x,y}}
   applyLevel(o);o.hp=o.maxhp;
   poof(x,y,14,true);
@@ -650,12 +670,13 @@ function placeAt(x,y){
 function drawPlacing(){ // doorzichtig voorbeeld onder de muis + uitleg
   if(placing===null)return;
   const s=SHOP[placing],k=KEYS[placing];
+  const tm=s.foe?'red':'blue';
   if(!touchMode){const x=mouse.x,y=mouse.y,ok=canPlace(placing,x+cam.x,y+cam.y);
     ctx.globalAlpha=.65;
-    if(k==='soldier')drawSoldier(ctx,x,y,'blue',0,0,0,false);else if(k==='tank')drawTank(ctx,x,y,'blue',0,0,0);
-    else if(k==='heli')drawHeli(ctx,x,y,'blue',0,t,0);else if(k==='castle')drawCastle(ctx,x,y,t);else drawHospital(ctx,x,y);
-    ctx.globalAlpha=1;ctx.strokeStyle=ok?'#fff176':'#e53935';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(x,y,k==='castle'?72:k==='hospital'?48:TYPES[k].r+12,0,6.28);ctx.stroke();ctx.setLineDash([])}
-  const txt=(touchMode?'👆 Tik':'🖱️ Klik')+' waar je '+s.name.toLowerCase()+' moet komen · knop = stop',y=shopEl.getBoundingClientRect().top-24;
+    if(k==='soldier')drawSoldier(ctx,x,y,tm,0,0,0,false);else if(k==='tank')drawTank(ctx,x,y,tm,0,0,0);
+    else if(k==='heli')drawHeli(ctx,x,y,tm,0,t,0);else if(k==='tower')drawTower(ctx,x,y,t);else if(k==='castle')drawCastle(ctx,x,y,t,tm);else drawHospital(ctx,x,y);
+    ctx.globalAlpha=1;ctx.strokeStyle=ok?'#fff176':'#e53935';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(x,y,k==='castle'?72:k==='hospital'?48:k==='tower'?42:TYPES[k].r+12,0,6.28);ctx.stroke();ctx.setLineDash([])}
+  const txt=(touchMode?'👆 Tik':'🖱️ Klik')+' waar '+(s.foe?s.name==='Kasteel'?'het rode ':'de rode ':'je ')+s.name.toLowerCase()+' moet komen · knop = stop',y=shopEl.getBoundingClientRect().top-24;
   ctx.font='bold 19px "Comic Sans MS",sans-serif';ctx.textAlign='center';const w=ctx.measureText(txt).width+30;
   ctx.fillStyle='rgba(0,0,0,.55)';rr(ctx,W/2-w/2,y-22,w,34,12);ctx.fillStyle='#fff176';ctx.fillText(txt,W/2,y+2);
 }
