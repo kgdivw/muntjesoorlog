@@ -53,7 +53,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
   <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
-  <p>Kies onderaan (of <b>1 2 3 4 5</b>) een soldaat, tank, ziekenhuis, kasteel of <b>helikopter</b> 🚁 en tik dan <b>waar</b> hij moet komen. Zet je iemand ver weg, dan houdt hij daar de wacht tot je hem komt halen. Met de gele <b>⬆</b>-knopjes (of Shift+1–5) maak je alles sterker, 3 niveaus. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Vlak bij huis ligt een vierkant <b>legioenveld</b> ⚔️: stap erin en je soldaten lopen voortaan in een strakke kolonne achter je (nog eens erin = uit). Maak je rechtsomkeert en duik je in je kolonne, dan word <i>jij</i> een soldaat en neemt de computer het over. Met de knop <b>👑 Ik ben weer de baas</b> (of <b>B</b>) ben je weer de baas. Wil je meer tegenstanders? Met de rode knop <b>😈 Vijanden</b> zet je zelf rode soldaten, tanks, torens, kastelen en helikopters neer. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
+  <p>Kies onderaan (of <b>1</b> tot <b>6</b>) een soldaat, tank, ziekenhuis, kasteel, <b>helikopter</b> 🚁 of <b>schiettoren</b> en tik dan <b>waar</b> hij moet komen. Zet je iemand ver weg, dan houdt hij daar de wacht tot je hem komt halen. Met de gele <b>⬆</b>-knopjes (of Shift+1–6) maak je alles sterker, 3 niveaus. Je kan ook op je kasteel tikken en <b>Beter maken</b> kiezen. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Vlak bij huis ligt een vierkant <b>legioenveld</b> ⚔️: stap erin en je soldaten lopen voortaan in een strakke kolonne achter je (nog eens erin = uit). Maak je rechtsomkeert en duik je in je kolonne, dan word <i>jij</i> een soldaat en neemt de computer het over. Met de knop <b>👑 Ik ben weer de baas</b> (of <b>B</b>) ben je weer de baas. Wil je meer tegenstanders? Met de rode knop <b>😈 Vijanden</b> zet je zelf rode soldaten, tanks, torens, kastelen en helikopters neer. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
 </div>
 <script>
@@ -64,7 +64,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // ---------- invoer ----------
 const keys={};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='KeyB'&&running)becomeBoss();if(e.code==='Escape')stopPlacing();const m=/^Digit([1-5])$/.exec(e.code);if(m&&!e.repeat){if(e.shiftKey)upgrade(+m[1]-1);else buy(+m[1]-1+(foeShop?5:0))}});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='KeyB'&&running)becomeBoss();if(e.code==='Escape')stopPlacing();const m=/^Digit([1-6])$/.exec(e.code);if(m&&!e.repeat){const n=+m[1];if(e.shiftKey)upgrade(n===6?10:n-1);else if(!foeShop)buy(n===6?10:n-1);else if(n<6)buy(n+4)}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const mouse={x:0,y:0,down:false};
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
@@ -95,7 +95,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 // ---------- verkopen ----------
 let sellSel=null,sellTimer=0,sellBox=null,pendingTap=null;
-const PRICE={soldier:5,tank:20,hospital:15,castle:30,heli:35};
+const PRICE={soldier:5,tank:20,hospital:15,castle:30,heli:35,tower:25};
 function pickOwn(sx,sy){
   if(!running)return null;
   const wx=sx+cam.x,wy=sy+cam.y;
@@ -113,14 +113,21 @@ function sellNow(){
   poof(o.x,o.y,o.kind?24:12,true);floatText(o.x,o.y-30,'Verkocht! +'+p,'#ffe082',true);
   addCoins(p);snd(1000,0.1,'triangle',0.06,500);setTimeout(()=>snd(1400,0.15,'triangle',0.06),90);
 }
+function sellHit(x,y){ // tik op de bubbel: bovenste rij = beter maken, onderste rij = verkopen of sluiten
+  if(!sellSel)return false;
+  if(!hitBox(x,y)){sellSel=null;return false}
+  if(y<sellBox.y+44){upgrade(shopIdx(sellSel));sellTimer=5}
+  else if(x>sellBox.x+sellBox.w-34)sellSel=null;else sellNow();
+  return true;
+}
 // muis: true = klik is opgebruikt (niet schieten)
 function tapSell(x,y){
-  if(sellSel){if(hitBox(x,y)){if(x>sellBox.x+sellBox.w-34)sellSel=null;else sellNow();return true}sellSel=null}
+  if(sellHit(x,y))return true;
   const o=pickOwn(x,y);if(o){openSell(o);return true}
   return false;
 }
 function sellTouch(tc){
-  if(sellSel){if(hitBox(tc.clientX,tc.clientY)){if(tc.clientX>sellBox.x+sellBox.w-34)sellSel=null;else sellNow();return true}sellSel=null}
+  if(sellHit(tc.clientX,tc.clientY))return true;
   const o=pickOwn(tc.clientX,tc.clientY);
   if(o){pendingTap={id:tc.identifier,obj:o,x:tc.clientX,y:tc.clientY};return true}
   return false;
@@ -131,14 +138,17 @@ function drawSellBox(){
   const o=sellSel;
   if((o.kind&&!buildings.includes(o))||(!o.kind&&!o.alive)){sellSel=null;return}
   const p=PRICE[o.kind||o.type],sx=o.x-cam.x,sy=o.y-cam.y-(o.kind?(o.kind==='castle'?120:80):(o.r+42));
-  const w=170,h=46,x=Math.max(6,Math.min(W-w-6,sx-w/2)),y=Math.max(6,sy-h);
+  const w=200,h=88,x=Math.max(6,Math.min(W-w-6,sx-w/2)),y=Math.max(6,sy-h);
   sellBox={x,y,w,h};
   ctx.strokeStyle='#ffeb3b';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(o.x-cam.x,o.y-cam.y,(o.r||20)+10,0,6.28);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='rgba(0,0,0,.25)';rr(ctx,x+3,y+4,w,h,14);
   ctx.fillStyle='#fff8e1';rr(ctx,x,y,w,h,14);ctx.strokeStyle='#8d6e63';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.stroke();
-  ctx.fillStyle='#43a047';rr(ctx,x+5,y+5,w-44,h-10,10);
-  ctx.fillStyle='#fff';ctx.font='bold 17px "Comic Sans MS",sans-serif';ctx.textAlign='center';ctx.fillText('Verkoop 🪙'+p,x+5+(w-44)/2,y+h/2+6);
-  ctx.fillStyle='#e53935';rr(ctx,x+w-35,y+5,30,h-10,10);ctx.fillStyle='#fff';ctx.fillText('✖',x+w-20,y+h/2+6);
+  const ui=shopIdx(o),L=lvlOf(KEYS[ui]),mx=L>=3,cx=x+w/2,y2=y+46;
+  ctx.font='bold 17px "Comic Sans MS",sans-serif';ctx.textAlign='center';
+  ctx.fillStyle=mx?'#a5d6a7':coins<UPC[ui][L]?'#e0d6b8':'#ffb300';rr(ctx,x+5,y+5,w-10,37,10);
+  ctx.fillStyle='#4e342e';ctx.fillText(mx?'★★★ Klaar!':'⬆ Beter maken 🪙'+UPC[ui][L],cx,y+30);
+  ctx.fillStyle='#43a047';rr(ctx,x+5,y2,w-44,37,10);ctx.fillStyle='#fff';ctx.fillText('Verkoop 🪙'+p,x+5+(w-44)/2,y2+25);
+  ctx.fillStyle='#e53935';rr(ctx,x+w-35,y2,30,37,10);ctx.fillStyle='#fff';ctx.fillText('✖',x+w-20,y2+25);
 }
 
 // ---------- geluid ----------
@@ -273,7 +283,7 @@ function drawTent(g,x,y){
   g.fillStyle='#3a1f15';g.beginPath();g.moveTo(-10,4);g.lineTo(0,-22);g.lineTo(10,4);g.fill();
   g.restore();
 }
-function drawTower(g,x,y,t){
+function drawTower(g,x,y,t,team='red',lvl=0){
   g.save();g.translate(x,y);
   g.fillStyle='rgba(0,0,0,.25)';ell(g,0,40,46,11);
   g.strokeStyle='#6d4422';g.lineWidth=7;g.lineCap='round';
@@ -284,9 +294,10 @@ function drawTower(g,x,y,t){
   g.fillStyle='#a1693a';g.fillRect(-30,-70,60,28);
   g.fillStyle='#5d3714';for(let i=-26;i<30;i+=10)g.fillRect(i,-70,2,28);
   g.fillStyle='#3a2414';rr(g,-12,-64,24,12,3);
-  g.fillStyle='#c0392b';g.beginPath();g.moveTo(-38,-68);g.lineTo(0,-96);g.lineTo(38,-68);g.fill();
+  g.fillStyle=team==='blue'?'#2c5aa0':'#c0392b';g.beginPath();g.moveTo(-38,-68);g.lineTo(0,-96);g.lineTo(38,-68);g.fill();
   g.fillStyle='#6b4a2a';g.fillRect(-1,-118,3,24);
-  g.fillStyle='#d63c3c';const w=Math.sin(t*4)*3;g.beginPath();g.moveTo(2,-118);g.quadraticCurveTo(10,-118+w,18,-112);g.lineTo(2,-106);g.fill();
+  g.fillStyle=team==='blue'?'#4a90e2':'#d63c3c';const w=Math.sin(t*4)*3;g.beginPath();g.moveTo(2,-118);g.quadraticCurveTo(10,-118+w,18,-112);g.lineTo(2,-106);g.fill();
+  if(lvl)drawStars(g,0,-30,lvl,12);
   g.restore();
 }
 function drawChest(g,x,y,open,t){
@@ -561,19 +572,23 @@ const SHOP=[
   // rode vijanden om zelf bij te plaatsen: de prijs krijg je terug als je ze verslaat
   {name:'Soldaat',foe:true,price:1,icon:g=>drawSoldier(g,35,30,'red',0.4,0,0,false)},
   {name:'Tank',foe:true,price:4,icon:g=>{g.save();g.translate(35,30);g.scale(0.75,0.75);drawTank(g,0,0,'red',-0.3,0,0);g.restore()}},
-  {name:'Toren',foe:true,price:10,icon:g=>{g.save();g.translate(35,34);g.scale(0.42,0.42);drawTower(g,0,0,0);g.restore()}},
+  {name:'Schiettoren',foe:true,price:10,icon:g=>{g.save();g.translate(35,34);g.scale(0.42,0.42);drawTower(g,0,0,0);g.restore()}},
   {name:'Kasteel',foe:true,price:20,icon:g=>{g.save();g.translate(35,38);g.scale(0.33,0.33);drawCastle(g,0,0,0,'red');g.restore()}},
   {name:'Helikopter',foe:true,price:5,icon:g=>{g.save();g.translate(37,28);g.scale(0.72,0.72);drawHeli(g,0,0,'red',0,0.1,0,0,true);g.restore()}},
+  {name:'Schiettoren',price:25,icon:g=>{g.save();g.translate(35,34);g.scale(0.42,0.42);drawTower(g,0,0,0,'blue');g.restore()}},
 ];
 const shopEl=document.getElementById('shop');
-const KEYS=['soldier','tank','hospital','castle','heli','soldier','tank','tower','castle','heli'];
-const UPC=[[15,30,50],[30,60,100],[20,40,70],[40,80,120],[35,70,110]];
+const KEYS=['soldier','tank','hospital','castle','heli','soldier','tank','tower','castle','heli','tower'];
+const shopIdx=o=>{const k=o.kind||o.type;return KEYS.findIndex((q,i)=>q===k&&!SHOP[i].foe)};
+const UPC=[[15,30,50],[30,60,100],[20,40,70],[40,80,120],[35,70,110],,,,,,[25,50,90]];
 const UPTXT=[
   ['Soldaten: meer levens, verder en sneller schieten!','Soldaten nog sterker!','Supersoldaten! ★★★'],
   ['Tanks: meer levens en verder schieten!','Tanks schieten 2 kogels tegelijk!','Supertanks! ★★★'],
   ['Ziekenhuizen genezen sneller en verder!','Ziekenhuizen nog beter!','Superziekenhuizen! ★★★'],
   ['Kasteel krijgt een WATERKANON! 💦','Kasteel schiet VUURBALLEN! 🔥','Kasteel schiet 2 vuurballen tegelijk! 🔥🔥'],
   ['Helikopters: meer levens en verder schieten!','Helikopters schieten 2 kogels tegelijk!','Superhelikopters! ★★★'],
+  ,,,,,
+  ['Schiettorens: sterker en verder schieten!','Schiettorens schieten 2 kogels tegelijk!','Superschiettorens! ★★★'],
 ];
 const UPSAVE='muntjesoorlog_upgrades';
 let up={};try{up=JSON.parse(localStorage.getItem(UPSAVE)||'{}')}catch(e){}
@@ -584,7 +599,7 @@ SHOP.forEach((s,i)=>{
   if(!s.foe)item.append(ub);s.up=ub;
   const b=document.createElement('button');b.className='btn';
   const c=document.createElement('canvas');c.width=70;c.height=52;s.icon(c.getContext('2d'));
-  b.append(c);b.insertAdjacentHTML('beforeend',`<div>${i%5+1}. ${s.name}</div><div class="price">🪙 ${s.price}</div>`);
+  b.append(c);b.insertAdjacentHTML('beforeend',`<div>${i===10?6:i%5+1}. ${s.name}</div><div class="price">🪙 ${s.price}</div>`);
   b.onclick=()=>buy(i);b.onmousedown=e=>e.preventDefault();
   item.append(b);shopEl.append(item);s.el=b;
 });
@@ -605,6 +620,7 @@ function applyLevel(o){
   if(o.team!=='blue'||o===player)return;
   if(o.kind==='hospital'){const L=lvlOf('hospital'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(280*(1+0.4*L));o.hp=f*o.maxhp;o.heal=10*(1+0.6*L);o.healR=160+40*L;return}
   if(o.kind==='castle'){const L=lvlOf('castle'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(700*(1+0.35*L));o.hp=f*o.maxhp;o.balls=L>=3?2:1;o.fireball=L>=2;o.water=L>=1;o.fire=1.1-0.12*L;o.heal=15*(1+0.3*L);return}
+  if(o.kind==='tower'){const L=lvlOf('tower'),f=o.hp/o.maxhp;o.lvl=L;o.maxhp=Math.round(400*(1+0.4*L));o.hp=f*o.maxhp;o.dmg=14*(1+0.35*L);o.range=410+50*L;o.fire=1.2*(1-0.12*L);o.balls=L>=2?2:1;return}
   const T=TYPES[o.type];if(!T)return;
   const L=lvlOf(o.type),f=o.hp/o.maxhp;o.lvl=L;
   o.maxhp=Math.round(T.hp*(1+0.5*L));o.hp=f*o.maxhp;o.dmg=T.dmg*(1+0.35*L);o.range=T.range+55*L;o.fire=T.fire*(1-0.12*L);
@@ -659,7 +675,7 @@ function placeAt(x,y){
     if(TYPES[k]){units.push(o=makeUnit(k,'red',x+rand(-3,3),y+rand(-3,3)));Object.assign(o,{hx:x,hy:y,wx:x,wy:y,wt:1,state:'idle',dir:Math.random()*6.28})}
     else buildings.push(o=makeBuilding(k,x,y,'red'));
     o.own=true}
-  else if(i===2||i===3)buildings.push(o=makeBuilding(k,x,y));
+  else if(!TYPES[k])buildings.push(o=makeBuilding(k,x,y));
   else{units.push(o=makeUnit(k,'blue',x+rand(-3,3),y+rand(-3,3)));if(!legion&&dist(o,me)>POST_D)o.post={x,y}}
   applyLevel(o);o.hp=o.maxhp;
   poof(x,y,14,true);
@@ -674,7 +690,7 @@ function drawPlacing(){ // doorzichtig voorbeeld onder de muis + uitleg
   if(!touchMode){const x=mouse.x,y=mouse.y,ok=canPlace(placing,x+cam.x,y+cam.y);
     ctx.globalAlpha=.65;
     if(k==='soldier')drawSoldier(ctx,x,y,tm,0,0,0,false);else if(k==='tank')drawTank(ctx,x,y,tm,0,0,0);
-    else if(k==='heli')drawHeli(ctx,x,y,tm,0,t,0);else if(k==='tower')drawTower(ctx,x,y,t);else if(k==='castle')drawCastle(ctx,x,y,t,tm);else drawHospital(ctx,x,y);
+    else if(k==='heli')drawHeli(ctx,x,y,tm,0,t,0);else if(k==='tower')drawTower(ctx,x,y,t,tm);else if(k==='castle')drawCastle(ctx,x,y,t,tm);else drawHospital(ctx,x,y);
     ctx.globalAlpha=1;ctx.strokeStyle=ok?'#fff176':'#e53935';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(x,y,k==='castle'?72:k==='hospital'?48:k==='tower'?42:TYPES[k].r+12,0,6.28);ctx.stroke();ctx.setLineDash([])}
   const txt=(touchMode?'👆 Tik':'🖱️ Klik')+' waar '+(s.foe?s.name==='Kasteel'?'het rode ':'de rode ':'je ')+s.name.toLowerCase()+' moet komen · knop = stop',y=shopEl.getBoundingClientRect().top-24;
   ctx.font='bold 19px "Comic Sans MS",sans-serif';ctx.textAlign='center';const w=ctx.measureText(txt).width+30;
@@ -1063,7 +1079,7 @@ function draw(){
     for(const te of k.tents)if(vis(te))list.push({y:te.y,f:()=>drawTent(ctx,te.x,te.y)});
     if(k.fire&&vis(k.fire))list.push({y:k.fire.y,f:()=>k.cleared?drawFire(ctx,k.fire.x,k.fire.y,0):drawFire(ctx,k.fire.x,k.fire.y,t)});}
   for(const b of buildings){if(!vis(b))continue;list.push({y:b.y+30,f:()=>{
-    if(b.kind==='castle')drawCastle(ctx,b.x,b.y,t,b.team,b.lvl||0);else if(b.kind==='tower')drawTower(ctx,b.x,b.y,t);else drawHospital(ctx,b.x,b.y,b.lvl||0);
+    if(b.kind==='castle')drawCastle(ctx,b.x,b.y,t,b.team,b.lvl||0);else if(b.kind==='tower')drawTower(ctx,b.x,b.y,t,b.team,b.lvl||0);else drawHospital(ctx,b.x,b.y,b.lvl||0);
     if(b.flash>0){ctx.globalAlpha=.4;ctx.fillStyle='#fff';circ(ctx,b.x,b.y,b.r);ctx.globalAlpha=1}
     hpBar(b.x,b.y-b.r-(b.kind==='castle'?38:20),b.r*1.4,b.hp/b.maxhp)}})}
   for(const u of units)if(u.alive&&vis(u))list.push({y:u.type==='heli'?u.y+1e5:u.y,f:()=>{
