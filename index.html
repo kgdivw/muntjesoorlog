@@ -51,7 +51,7 @@ canvas#c{display:block;cursor:crosshair}
   <p>Jij bent het blauwe mannetje met de gele pet. De wereld is <b>oneindig groot</b>: ga op ontdekking!</p>
   <p>💻 <b>WASD</b>/<b>pijltjes</b> = lopen · <b>muis</b> = mikken · <b>linkerklik</b> = schieten</p>
   <p>📱 Tablet: duim <b>links</b> = lopen · duim <b>rechts</b> = schieten (gewoon vasthouden mikt vanzelf, slepen = zelf mikken)</p>
-  <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek.</p>
+  <p>Overal staan <b>kampen</b> en <b>kastelen</b> van de rode slechteriken. Kom je te dichtbij, dan komen ze op je af. Loop je ver genoeg weg, dan gaan ze terug naar hun plek. Maar pas op 🚨: soms komt er spontaan een groep <b>aanvallen</b>! De eerste na 20 seconden, en elke aanval wordt zwaarder.</p>
   <p>Raak je een rode soldaat, dan zegt hij <i>plop!</i> en laat hij een muntje vallen. Hoe verder van huis, hoe sterker de kampen.</p>
   <p>Kies onderaan (of <b>1</b> tot <b>6</b>) een soldaat, tank, ziekenhuis, kasteel, <b>helikopter</b> 🚁 of <b>schiettoren</b> en tik dan <b>waar</b> hij moet komen. Zet je iemand ver weg, dan houdt hij daar de wacht tot je hem komt halen. Met de gele <b>⬆</b>-knopjes (of Shift+1–6) maak je alles sterker, 3 niveaus. Je kan ook op je kasteel tikken en <b>Beter maken</b> kiezen. Het kasteel krijgt een <b>waterkanon</b> en <b>vuurballen</b> 🔥! Kom je terug <b>thuis</b> (🏠 waar je begint), dan zijn alle vijandkampen weer vol. Vlak bij huis ligt een vierkant <b>legioenveld</b> ⚔️: stap erin en je soldaten lopen voortaan in een strakke kolonne achter je (nog eens erin = uit). Maak je rechtsomkeert en duik je in je kolonne, dan word <i>jij</i> een soldaat en neemt de computer het over. Met de knop <b>👑 Ik ben weer de baas</b> (of <b>B</b>) ben je weer de baas. Wil je meer tegenstanders? Met de rode knop <b>😈 Vijanden</b> zet je zelf rode soldaten, tanks, torens, kastelen en helikopters neer. Er liggen ook <b>schatkisten</b> verstopt onder de bomen. Zoek ze! Ben je iets beu? <b>Tik erop</b> en verkoop het: je krijgt je muntjes terug. Je muntjes blijven bewaard op je account.</p>
   <button id="go">Speel!</button>
@@ -512,7 +512,7 @@ const openedChests=new Set();
 let wasAway=false,campsChanged=false;
 function refillCamps(){
   const oldCanvas=new Map();for(const [k,c] of chunks)if(c.canvas)oldCanvas.set(k,c.canvas);
-  units=units.filter(u=>u.team!=='red'||u.own);buildings=buildings.filter(b=>b.team!=='red'||b.own);bullets=bullets.filter(b=>b.team!=='red');
+  units=units.filter(u=>u.team!=='red'||u.own||u.raid);buildings=buildings.filter(b=>b.team!=='red'||b.own);bullets=bullets.filter(b=>b.team!=='red');
   camps=[];chunks.clear();canvasCache.length=0;
   ensureChunks();
   for(const [k,c] of chunks){const cvs=oldCanvas.get(k);if(cvs){c.canvas=cvs;canvasCache.push(c)}}
@@ -721,7 +721,7 @@ function respawnPoint(){
 function start(){
   units=[];bullets=[];coinItems=[];buildings=[];parts=[];texts=[];camps=[];chunks.clear();canvasCache.length=0;
   player=makeUnit('player','blue',START.x,START.y);units.push(player);me=player;
-  legion=false;inLeg=false;swapped=false;revT=0;placing=null;lastPX=player.x;lastPY=player.y;bossBtn.style.display='none';
+  legion=false;inLeg=false;swapped=false;revT=0;placing=null;raidT=20;raidN=0;lastPX=player.x;lastPY=player.y;bossBtn.style.display='none';
   kills=0;campsWon=0;castlesWon=0;chestsFound=0;running=true;openedChests.clear();wasAway=false;campsChanged=false;
   if(coins<100)addCoins(100-coins); // elk spel begin je met minstens 100 muntjes
   cam.x=player.x-W/2;cam.y=player.y-H/2;
@@ -757,7 +757,7 @@ function damage(o,d){
   }
   o.alive=false;poof(o.x,o.y,o.type==='soldier'?12:22,true);
   floatText(o.x,o.y-20,'Plop!','#fff');snd(300,0.15,'triangle',0.05,-200);
-  if(o.team==='red'){kills++;campsChanged=true;dropCoins(o.x,o.y,o.type==='tank'?4:o.type==='heli'?5:1);checkCamp(o.camp)}
+  if(o.team==='red'){kills++;if(!o.raid&&!o.own)campsChanged=true;dropCoins(o.x,o.y,o.type==='tank'?4:o.type==='heli'?5:1);checkCamp(o.camp)}
   if(swapped&&(o===me||o===player)){me=player;swapped=false;bossBtn.style.display='none';if(o!==player)say('Oei! Jij bent weer de baas 👑',2.5)}
   if(o===player){respawnTimer=3;say('Oei! Even uitrusten...',2.5)}
 }
@@ -787,7 +787,30 @@ function attack(u,tgt,dt){
 function fireAt(u){shoot(u,u.dir,u.type==='tank');if(u.shots===2)shoot(u,u.dir+0.09,u.type==='tank');u.cool=u.fire*rand(.9,1.2);
   if(u.type==='tank')snd(110,0.18,'square',0.04,-60)}
 const AGGRO=380,LEASH=650,LOSE=560;
+// ---------- spontane aanvallen: eerste na 20 s, licht, daarna steeds zwaarder ----------
+let raidT=20,raidN=0;
+function raidSize(n){return {soldier:Math.min(14,1+n),tank:n<4?0:Math.min(5,Math.floor((n-2)/2)),heli:n<6?0:Math.min(4,Math.floor((n-4)/2))}}
+function raidStep(dt){
+  if(!me.alive)return; // even pauze als je aan het uitrusten bent
+  raidT-=dt;if(raidT>0)return;
+  if(units.filter(u=>u.raid&&u.alive).length>24){raidT=10;return} // eerst deze groep verslaan
+  raidN++;raidT=rand(40,60);
+  const a=rand(0,6.28),d=Math.min(1150,Math.hypot(W,H)/2+90),n=raidSize(raidN),boost=1+0.05*(raidN-1); // net buiten beeld
+  for(const k in n)for(let i=0;i<n[k];i++){
+    const x=me.x+Math.cos(a)*d+rand(-110,110),y=me.y+Math.sin(a)*d+rand(-110,110),u=makeUnit(k,'red',x,y);
+    Object.assign(u,{hx:x,hy:y,wx:x,wy:y,wt:1,state:'chase',raid:true});u.hp=u.maxhp=Math.round(u.maxhp*boost);units.push(u)}
+  say('🚨 Aanval '+raidN+'! De vijand komt eraan!',2.5);
+  [440,330,440,330].forEach((f,j)=>setTimeout(()=>snd(f,0.16,'square',0.04),j*170));
+}
+function aiRaid(u,dt){ // stapt recht op jou af en valt alles van blauw aan onderweg
+  const tgt=nearestEnemy(u,420);
+  if(tgt){attack(u,tgt,dt);return}
+  if(!me.alive)return;
+  const a=Math.atan2(me.y-u.y,me.x-u.x)+(u.id-0.5)*0.6; // een beetje schuin, zo blijven ze niet achter een vijver hangen
+  moveUnit(u,Math.cos(a),Math.sin(a),dt,u.type==='heli'?1.3:2);turnTo(u,a,dt,6);
+}
 function aiRed(u,dt){
+  if(u.raid){aiRaid(u,dt);return}
   const fromHome=Math.hypot(u.x-u.hx,u.y-u.hy);
   if(u.state==='return'){
     moveUnit(u,u.hx-u.x,u.hy-u.y,dt,1.2);turnTo(u,Math.atan2(u.hy-u.y,u.hx-u.x),dt);
@@ -917,9 +940,11 @@ function update(dt){
   if(sellSel){sellTimer-=dt;if(sellTimer<=0)sellSel=null}
   checkHome();
   ensureChunks();
+  raidStep(dt);
   // alleen wat dichtbij is doet mee
   active=units.filter(u=>u.alive&&Math.abs(u.x-me.x)<1700&&Math.abs(u.y-me.y)<1400);
   const act=new Set(active);
+  for(const u of units)if(u.raid&&!act.has(u))u.alive=false; // te ver weggelopen: de aanvallers geven het op
   for(const u of units)if(u.state&&u.state!=='idle'&&!act.has(u)){u.x=u.hx;u.y=u.hy;u.state='idle';u.hp=u.maxhp}
   for(const b of buildings)b.near=Math.abs(b.x-me.x)<1800&&Math.abs(b.y-me.y)<1500;
   let si=0,ti=0,hi=0;
@@ -1126,6 +1151,7 @@ function draw(){
     else{ctx.fillStyle='#ef5350';ctx.beginPath();ctx.moveTo(a,b-6);ctx.lineTo(a+6,b+4);ctx.lineTo(a-6,b+4);ctx.fill()}}
   for(const b of buildings){if(b.team!=='blue'||!inM(b.x,b.y))continue;const [a,c]=toM(b.x,b.y);ctx.fillStyle=b.kind==='castle'?'#1e40af':'#fff';ctx.fillRect(a-4,c-4,8,8)}
   for(const u of active){if(u.team!=='blue'||u===me)continue;const [a,b]=toM(u.x,u.y);ctx.fillStyle=u===player?'#ffeb3b':'#2c5aa0';circ(ctx,a,b,u===player?3.5:2)}
+  for(const u of active){if(!u.raid)continue;const [a,b]=toM(u.x,u.y);ctx.fillStyle=Math.sin(t*8)>0?'#ff1744':'#fff';circ(ctx,a,b,2.6)}
   if(inM(LEG.x,LEG.y)){const [a,b]=toM(LEG.x,LEG.y),q=LEG.s*sc;ctx.strokeStyle=legion?'#ffb300':'#fff';ctx.lineWidth=1.5;ctx.strokeRect(a-q/2,b-q/2,q,q)}
   if(!inM(START.x,START.y)){const ang=Math.atan2(START.y-me.y,START.x-me.x);ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.fillText('🏠',mx+ms/2+Math.cos(ang)*88,my+ms/2+Math.sin(ang)*88+4)}
   else{const [a,b]=toM(START.x,START.y);ctx.font='12px sans-serif';ctx.fillText('🏠',a,b+4)}
@@ -1145,7 +1171,7 @@ function draw(){
   // hud
   const blues=units.filter(u=>u.alive&&u.team==='blue'&&u!==player).length;
   const far=Math.round(Math.hypot(me.x-START.x,me.y-START.y)/100);
-  document.getElementById('hud').innerHTML=`🪙 <b>${coins}</b> muntjes<br>❤️ ${Math.ceil(Math.max(0,me.hp))} &nbsp; 💙 team: ${blues}<br>⭐ ${kills} plops &nbsp; ⛺ ${campsWon} kampen &nbsp; 🏰 ${castlesWon} kastelen &nbsp; 💰 ${chestsFound} schatten<br>🧭 ${far} m van huis`+(legion?'<br>⚔️ Legioen'+(swapped?' · jij bent soldaat':''):'')+
+  document.getElementById('hud').innerHTML=`🪙 <b>${coins}</b> muntjes<br>❤️ ${Math.ceil(Math.max(0,me.hp))} &nbsp; 💙 team: ${blues}<br>⭐ ${kills} plops &nbsp; ⛺ ${campsWon} kampen &nbsp; 🏰 ${castlesWon} kastelen &nbsp; 💰 ${chestsFound} schatten<br>🧭 ${far} m van huis<br>🚨 Aanval ${raidN+1} over ${Math.max(0,Math.ceil(raidT))} s`+(legion?'<br>⚔️ Legioen'+(swapped?' · jij bent soldaat':''):'')+
     (player.alive?'':`<br>Terug over ${Math.ceil(respawnTimer)}...`);
 }
 
